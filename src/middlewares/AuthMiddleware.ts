@@ -60,7 +60,7 @@ export class AuthMiddleware {
             next();
 
         } catch (error) {
-
+ 
             if (
                 error instanceof jwt.TokenExpiredError
             ) {
