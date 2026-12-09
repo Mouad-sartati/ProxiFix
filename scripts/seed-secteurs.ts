@@ -60,7 +60,7 @@ const seedSecteurs = async (): Promise<void> => {
         console.log(`Created: ${created}`);
         console.log(`Skipped: ${skipped}`);
 
-    } catch (error) {
+    } catch  (error) {
         console.error("Secteurs seed error:", error);
         process.exitCode = 1;
 
