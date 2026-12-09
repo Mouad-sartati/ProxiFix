@@ -8,7 +8,10 @@
     "build": "tsc",
     "start": "node dist/src/Index.js",
     "seed": "tsx scripts/seed.ts",
-    "seed:secteurs": "tsx scripts/seed-secteurs.ts"
+    "seed:secteurs": "tsx scripts/seed-secteurs.ts",
+
+    "seed:sites": "tsx scripts/seed-sites.ts",
+    "seed:interventions": "tsx scripts/seed-interventions.ts"
   },
   "repository": {
     "type": "git",

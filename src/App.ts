@@ -10,7 +10,7 @@ export class App {
 
     this.initializeMiddlewares();
     this.initializeRoutes(routes);
-  }
+  } 
 
   private initializeMiddlewares(): void {
     this.app.use(express.json());

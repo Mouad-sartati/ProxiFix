@@ -7,7 +7,7 @@ export class Server {
     private readonly database: DatabaseConnection;
 
     constructor(
-        private readonly app: App
+         private readonly app: App
     ) {
         this.database = new DatabaseConnection();
     }
