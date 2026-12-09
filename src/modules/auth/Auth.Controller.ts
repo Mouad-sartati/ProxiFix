@@ -65,7 +65,7 @@ export class AuthController {
 
   private handleError(error: unknown, res: Response): void {
     if (error instanceof Error) {
-      if (error.message === "Invalid email or password") {
+      if (error.message === "Invalid  email or password") {
         res.status(401).json({
           success: false,
           message: error.message,

@@ -50,7 +50,7 @@ const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
 
         return {
             user: {
-                id: user._id.toString(),
+                 id: user._id.toString(),
                 name: user.name,
                 email: user.email,
                 role: user.role

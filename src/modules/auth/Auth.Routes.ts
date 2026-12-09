@@ -19,7 +19,7 @@ export class AuthRouter implements IRoute {
   private initializeRoutes(): void {
     this.router.post(
       "/login",
-
+ 
       this.authController.login.bind(this.authController),
     );
     this.router.get(
