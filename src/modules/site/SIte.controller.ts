@@ -25,7 +25,7 @@ export class SiteController {
           success: false,
           message: "Invalid request body",
         });
-        return;
+         return;
       }
 
       const site = await this.siteService.createSite(clientId, req.body);

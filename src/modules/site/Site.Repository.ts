@@ -25,4 +25,4 @@ export class SiteRepository extends BaseRepository<ISite> {
             client: clientId
         }).exec();
     }
-}
+} 
