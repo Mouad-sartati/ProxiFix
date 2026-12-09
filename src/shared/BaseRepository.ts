@@ -8,9 +8,9 @@ export abstract class BaseRepository<T> {
   }
   public async create(data: Partial<T>): Promise<T> {
     return await this.model.create(data);
-  }
+  } 
   public async findById(id: string): Promise<T | null> {
-    return await this.model.findById(id).exec();
+     return await this.model.findById(id).exec();
   }
   public async findOne(filter: QueryFilter<T>): Promise<T | null> {
     return await this.model.findOne(filter).exec();
