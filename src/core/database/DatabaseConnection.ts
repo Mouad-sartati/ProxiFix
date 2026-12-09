@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 
 export class DatabaseConnection {
 
-    private readonly uri: string;
+     private readonly uri: string;
 
     constructor() {
         const uri = process.env.MONGO_URI;
