@@ -16,7 +16,7 @@ export class UserRepository extends BaseRepository<IUser> {
   }
   public async findByEmailWithPassword(email: string) {
     return this.model
-      .findOne({
+      .findOne({ 
         email: email.toLowerCase().trim(),
       })
       .select("+password")

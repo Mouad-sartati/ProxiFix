@@ -57,7 +57,7 @@ export class UserController {
 
     const statusCode =
       message === "User not found"
-        ? 404
+         ? 404
         : message === "Email already exists"
           ? 409
           : message === "Internal server error"
