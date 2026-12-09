@@ -67,7 +67,7 @@ const seedUsers = async (): Promise<void> => {
 
     } catch (error) {
         console.error("Seed error:", error);
-        process.exitCode = 1;
+         process.exitCode = 1;
 
     } finally {
         await mongoose.disconnect();
