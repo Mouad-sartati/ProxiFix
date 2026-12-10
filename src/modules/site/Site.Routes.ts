@@ -4,7 +4,7 @@ import { IRoute } from "../../core/types/interfaces/IRouter.js";
 
 import { SiteController } from "./SIte.controller.js"; 
 import { AuthMiddleware } from "../../middlewares/AuthMiddleware.js";
-
+import { AuthorizationMiddleware } from "../../middlewares/AuthorizationMiddleware.js";
 export class SiteRouter implements IRoute {
 
     public readonly path = "/sites";
@@ -12,7 +12,8 @@ export class SiteRouter implements IRoute {
 
      constructor(
         private readonly siteController: SiteController,
-        private readonly authMiddleware: AuthMiddleware
+        private readonly authMiddleware: AuthMiddleware,
+        private readonly authorizationMiddleware: AuthorizationMiddleware
     ) {
         this.router = Router();
         this.initializeRoutes();
@@ -21,7 +22,7 @@ export class SiteRouter implements IRoute {
     private initializeRoutes(): void {
 
         this.router.use(
-            this.authMiddleware.authenticate.bind(this.authMiddleware)
+            this.authMiddleware.authenticate.bind(this.authMiddleware),this.authorizationMiddleware.authorize("client").bind(this.authorizationMiddleware)
         );
 
         this.router.post(
