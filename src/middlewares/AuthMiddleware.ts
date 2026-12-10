@@ -14,7 +14,8 @@ export class AuthMiddleware {
         if (!token) {
             res.status(401).json({
                 success: false,
-                message: "Authentication required",
+               message: "Authentication required M",
+                    data :req.user
             });
             return;
         }
@@ -41,16 +42,12 @@ export class AuthMiddleware {
                 res.status(401).json({
                     success: false,
                     message: "Invalid token payload",
+                    data:decoded
                 });
                 return;
-            }
+            }const user =decoded as AuthPayload
 
-            req.user = {
-                userId: decoded.userId,
-                email: decoded.email,
-                role: decoded.role,
-            };
-
+            req.user = user
             next();
         } catch {
             res.status(401).json({
