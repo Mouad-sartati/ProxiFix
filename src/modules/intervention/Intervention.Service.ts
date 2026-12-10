@@ -1,6 +1,6 @@
 import { isValidObjectId, Types } from "mongoose";
 
-import { IIntervention, InterventionStatus } from "./Intervention.model.js";
+import { InterventionStatus } from "./Intervention.model.js";
 
 import { InterventionRepository } from "./Intervention.Repository.js";
 import { SiteRepository } from "../site/Site.Repository.js";
@@ -21,17 +21,14 @@ export class InterventionService {
     private readonly userRepository: UserRepository,
   ) {}
 
-  // Create a new intervention
   public async createIntervention(
     clientId: string,
     data: CreateInterventionData,
   ) {
-    // 1. Validate client ID
     if (!isValidObjectId(clientId)) {
       throw new Error("Invalid client ID");
     }
 
-    // 2. Validate input
     const title = this.validateText(data.title, "Title");
     const description = this.validateText(data.description, "Description");
 
@@ -39,7 +36,6 @@ export class InterventionService {
       throw new Error("Invalid site ID");
     }
 
-    // 3. Check that the site belongs to this client
     const site = await this.siteRepository.findByIdAndClient(
       data.siteId,
       clientId,
@@ -49,7 +45,6 @@ export class InterventionService {
       throw new Error("Site not found");
     }
 
-    // 4. Check that the sector exists and is active
     const secteur = await this.secteurRepository.findById(
       site.secteur.toString(),
     );
@@ -62,7 +57,6 @@ export class InterventionService {
       throw new Error("Sector is inactive");
     }
 
-    // 5. Create intervention
     return this.interventionRepository.create({
       title,
       description,
@@ -82,7 +76,6 @@ export class InterventionService {
     });
   }
 
-  // Get all interventions created by a client
   public async getMyInterventions(clientId: string) {
     if (!isValidObjectId(clientId)) {
       throw new Error("Invalid client ID");
@@ -91,7 +84,41 @@ export class InterventionService {
     return this.interventionRepository.findByClient(clientId);
   }
 
-  // Get all missions assigned to a technician
+  public async getAvailableInterventions(technicianId: string) {
+    if (!isValidObjectId(technicianId)) {
+      throw new Error("Invalid technician ID");
+    }
+
+    const technician = await this.userRepository.findById(technicianId);
+
+    if (!technician || technician.role !== "technicien") {
+      throw new Error("Technician not found");
+    }
+
+    if (!technician.isAvailable) {
+      throw new Error("You are not available for new interventions");
+    }
+
+    if (
+      !technician.location ||
+      !technician.location.coordinates ||
+      technician.location.coordinates.length !== 2
+    ) {
+      throw new Error("Technician location is required");
+    }
+
+    const hasActiveIntervention =
+      await this.interventionRepository.hasActiveIntervention(technicianId);
+
+    if (hasActiveIntervention) {
+      throw new Error("You already have an active intervention");
+    }
+
+    return this.interventionRepository.findAvailableInterventions(
+      technician.location,
+    );
+  }
+
   public async getMyMissions(technicianId: string) {
     if (!isValidObjectId(technicianId)) {
       throw new Error("Invalid technician ID");
@@ -100,31 +127,87 @@ export class InterventionService {
     return this.interventionRepository.findByTechnician(technicianId);
   }
 
-  // Get intervention details
+  public async acceptIntervention(
+    interventionId: string,
+    technicianId: string,
+  ) {
+    if (!isValidObjectId(interventionId) || !isValidObjectId(technicianId)) {
+      throw new Error("Invalid ID");
+    }
+
+    const technician = await this.userRepository.findById(technicianId);
+
+    if (!technician || technician.role !== "technicien") {
+      throw new Error("Technician not found");
+    }
+
+    if (!technician.location || technician.location.coordinates.length !== 2) {
+      throw new Error("Technician location is required");
+    }
+
+    const reserved = await this.userRepository.reserveTechnician(technicianId);
+
+    if (!reserved) {
+      throw new Error(
+        "You are not available or already have an active intervention",
+      );
+    }
+
+    try {
+      const intervention = await this.interventionRepository.acceptIntervention(
+        interventionId,
+        technicianId,
+      );
+
+      if (!intervention) {
+        throw new Error("Intervention is no longer available");
+      }
+
+      return intervention;
+    } catch (error) {
+      await this.userRepository.setTechnicianAvailability(technicianId, true);
+
+      throw error;
+    }
+  }
+
   public async getInterventionDetails(interventionId: string, userId: string) {
     if (!isValidObjectId(interventionId) || !isValidObjectId(userId)) {
       throw new Error("Invalid ID");
     }
 
-    const intervention =
-      await this.interventionRepository.findById(interventionId);
+    const [intervention, user] = await Promise.all([
+      this.interventionRepository.findById(interventionId),
+      this.userRepository.findById(userId),
+    ]);
 
     if (!intervention) {
       throw new Error("Intervention not found");
     }
 
-    const isClient = intervention.client.toString() === userId;
+    if (!user) {
+      throw new Error("User not found");
+    }
 
-    const isAssignedTechnician = intervention.technician?.toString() === userId;
+    const isClient =
+      user.role === "client" && intervention.client.toString() === userId;
 
-    if (!isClient && !isAssignedTechnician) {
+    const isAssignedTechnician =
+      user.role === "technicien" &&
+      intervention.technician?.toString() === userId;
+
+    const isAvailableForTechnician =
+      user.role === "technicien" &&
+      intervention.status === InterventionStatus.A_PRENDRE_EN_CHARGE &&
+      !intervention.technician;
+
+    if (!isClient && !isAssignedTechnician && !isAvailableForTechnician) {
       throw new Error("You are not allowed to access this intervention");
     }
 
     return intervention;
   }
 
-  // Add a note
   public async addNote(
     interventionId: string,
     userId: string,
@@ -141,7 +224,6 @@ export class InterventionService {
       throw new Error("Intervention not found");
     }
 
-    // Check whether the user is the client or assigned technician
     const isClient = intervention.client.toString() === userId;
 
     const isAssignedTechnician = intervention.technician?.toString() === userId;
@@ -150,7 +232,6 @@ export class InterventionService {
       throw new Error("You are not allowed to add a note");
     }
 
-    // Notes are forbidden after closure
     if (intervention.status === InterventionStatus.TERMINEE) {
       throw new Error("Cannot add notes to a closed intervention");
     }
@@ -172,12 +253,68 @@ export class InterventionService {
     });
   }
 
-  // Validate text
   private validateText(value: unknown, fieldName: string): string {
     if (typeof value !== "string" || !value.trim()) {
       throw new Error(`${fieldName} is required`);
     }
 
     return value.trim();
+  }
+  public async updateStatus(
+    interventionId: string,
+    technicianId: string,
+    newStatus: InterventionStatus,
+  ) {
+    if (!interventionId || !technicianId) {
+      throw new Error("Invalid intervention or technician ID");
+    }
+
+    const technician = await this.userRepository.findById(technicianId);
+
+    if (!technician || technician.role !== "technicien") {
+      throw new Error("Unauthorized");
+    }
+
+    const intervention =
+      await this.interventionRepository.findByIdAndTechnician(
+        interventionId,
+        technicianId,
+      );
+
+    if (!intervention) {
+      throw new Error("Intervention not found");
+    }
+
+    const allowedTransitions: Partial<
+      Record<InterventionStatus, InterventionStatus>
+    > = {
+      [InterventionStatus.AFFECTEE]: InterventionStatus.EN_COURS,
+      [InterventionStatus.EN_COURS]: InterventionStatus.TERMINEE,
+    };
+
+    const expectedNextStatus = allowedTransitions[intervention.status];
+
+    if (expectedNextStatus !== newStatus) {
+      throw new Error("Invalid status transition");
+    }
+
+    const updatedIntervention = await this.interventionRepository.updateStatus(
+      interventionId,
+      technicianId,
+      intervention.status,
+      newStatus,
+    );
+
+    if (!updatedIntervention) {
+      throw new Error(
+        "Intervention status has changed or is no longer available",
+      );
+    }
+
+    if (newStatus === InterventionStatus.TERMINEE) {
+      await this.userRepository.setTechnicianAvailability(technicianId, true);
+    }
+
+    return updatedIntervention;
   }
 }
