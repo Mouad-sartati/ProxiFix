@@ -21,16 +21,26 @@ export class AuthController {
         return;
       }
 
-      const result = await this.authservice.login({
+
+      const { user, token } = await this.authservice.login({
         email,
         password,
       });
 
-      res.status(200).json({
-        success: true,
-        message: "Login successful",
-        data: result,
-      });
+res.cookie("accessToken", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+    path: "/",
+});
+
+res.status(200).json({
+    success: true,
+    data: {
+        user,
+    },
+});
     } catch (error) {
       this.handleError(error, res);
     }

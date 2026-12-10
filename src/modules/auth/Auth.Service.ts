@@ -37,6 +37,9 @@ const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
         if (!secret) {
             throw new Error("JWT_SECRET is not configured");
         }
+        if (!expiresIn || typeof expiresIn !== "string" ) {
+            throw new Error("JWT_EXPIRES_IN is not configured correctly");
+        }
 
         const token = jwt.sign(
             {
@@ -44,7 +47,8 @@ const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
             },
             secret,
             {
-                expiresIn: "1d"    
+                expiresIn:"1d"
+
             }
         );
 
