@@ -69,4 +69,106 @@ export class UserController {
       message,
     });
   }
+ public updateLocation = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const { coordinates } = req.body;
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    if (
+      !Array.isArray(coordinates) ||
+      coordinates.length !== 2 ||
+      typeof coordinates[0] !== "number" ||
+      typeof coordinates[1] !== "number"
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Coordinates must contain longitude and latitude",
+      });
+      return;
+    }
+
+    const longitude = coordinates[0];
+    const latitude = coordinates[1];
+
+    if (
+      longitude < -180 ||
+      longitude > 180 ||
+      latitude < -90 ||
+      latitude > 90
+    ) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid longitude or latitude",
+      });
+      return;
+    }
+
+    const validatedCoordinates: [number, number] = [
+      longitude,
+      latitude,
+    ];
+
+    const user = await this.userService.updateLocation(
+      userId,
+      validatedCoordinates,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Location updated successfully",
+      data: user,
+    });
+  } catch (error) {
+    this.handleError(error, res);
+  }
+};
+public updateAvailability = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const { isAvailable } = req.body;
+
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+      return;
+    }
+
+    if (typeof isAvailable !== "boolean") {
+      res.status(400).json({
+        success: false,
+        message: "isAvailable must be a boolean",
+      });
+      return;
+    }
+
+    const user = await this.userService.updateAvailability(
+      userId,
+      isAvailable,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Availability updated successfully",
+      data: user,
+    });
+  } catch (error) {
+    this.handleError(error, res);
+  }
+};
 }
