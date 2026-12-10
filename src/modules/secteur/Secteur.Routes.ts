@@ -19,6 +19,7 @@ export class SecteurRouter implements IRoute {
     }
 
     private initializeRoutes(): void {
+        
 
         this.router.get(
             "/",
