@@ -64,7 +64,6 @@ export class SiteController {
     }
   }
 
-  // UPDATE SITE
   public async update(req: Request, res: Response): Promise<void> {
     try {
       const clientId = req.user?.userId;
@@ -111,7 +110,6 @@ export class SiteController {
     }
   }
 
-  // HANDLE ERRORS
   private handleError(error: unknown, res: Response): void {
     console.error("Site Controller Error:", error);
 
@@ -125,7 +123,6 @@ export class SiteController {
 
     const message = error.message;
 
-    // Resource not found
     if (message === "Site not found" || message === "Sector not found") {
       res.status(404).json({
         success: false,
@@ -134,7 +131,6 @@ export class SiteController {
       return;
     }
 
-    // Business rule conflicts
     if (
       message === "Sector is inactive" ||
       message.includes("cannot be changed")
@@ -146,7 +142,6 @@ export class SiteController {
       return;
     }
 
-    // Validation errors
     if (
       message.includes("Invalid") ||
       message.includes("required") ||

@@ -7,7 +7,6 @@ export class SiteRepository extends BaseRepository<ISite> {
         super(SiteModel);
     }
 
-    // Get all sites belonging to a client
     public async findByClient(clientId: string) {
         return this.model
             .find({ client: clientId })
@@ -15,7 +14,6 @@ export class SiteRepository extends BaseRepository<ISite> {
             .exec();
     }
 
-    // Find a site that belongs to a specific client
     public async findByIdAndClient(
         siteId: string,
         clientId: string
