@@ -43,7 +43,12 @@ const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
 
         const token = jwt.sign(
             {
-                userId: user._id.toString()
+                userId: user._id.toString(),
+                name: user.name,
+                 email: user.email,
+                role: user.role
+            
+                
             },
             secret,
             {
@@ -55,8 +60,8 @@ const expiresIn = process.env.JWT_EXPIRES_IN || "1d";
         return {
             user: {
                  id: user._id.toString(),
-                name: user.name,
-                email: user.email,
+                 name: user.name,
+                 email: user.email,
                 role: user.role
             },
             token
