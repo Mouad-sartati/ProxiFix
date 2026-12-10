@@ -16,10 +16,68 @@ export class UserRepository extends BaseRepository<IUser> {
   }
   public async findByEmailWithPassword(email: string) {
     return this.model
-      .findOne({ 
+      .findOne({
         email: email.toLowerCase().trim(),
       })
       .select("+password")
+      .exec();
+  }
+
+  public async reserveTechnician(technicianId: string) {
+    return this.model
+      .findOneAndUpdate(
+        {
+          _id: technicianId,
+          role: "technicien",
+          isAvailable: true,
+        },
+        {
+          $set: {
+            isAvailable: false,
+          },
+        },
+        {
+          new: true,
+        },
+      )
+      .exec();
+  }
+
+  public async setTechnicianAvailability(
+    technicianId: string,
+    isAvailable: boolean,
+  ) {
+    return this.model
+      .findOneAndUpdate(
+        {
+          _id: technicianId,
+          role: "technicien",
+        },
+        {
+          $set: {
+            isAvailable,
+          },
+        },
+        {
+          new: true,
+        },
+      )
+      .exec();
+  }
+  public async updateAvailability(userId: string, isAvailable: boolean) {
+    return this.model
+      .findOneAndUpdate(
+        {
+          _id: userId,
+          role: "technicien",
+        },
+        {
+          $set: { isAvailable },
+        },
+        {
+          new: true,
+        },
+      )
       .exec();
   }
 }
