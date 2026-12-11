@@ -84,40 +84,53 @@ export class InterventionService {
     return this.interventionRepository.findByClient(clientId);
   }
 
-  public async getAvailableInterventions(technicianId: string) {
-    if (!isValidObjectId(technicianId)) {
-      throw new Error("Invalid technician ID");
-    }
-
-    const technician = await this.userRepository.findById(technicianId);
-
-    if (!technician || technician.role !== "technicien") {
-      throw new Error("Technician not found");
-    }
-
-    if (!technician.isAvailable) {
-      throw new Error("You are not available for new interventions");
-    }
-
-    if (
-      !technician.location ||
-      !technician.location.coordinates ||
-      technician.location.coordinates.length !== 2
-    ) {
-      throw new Error("Technician location is required");
-    }
-
-    const hasActiveIntervention =
-      await this.interventionRepository.hasActiveIntervention(technicianId);
-
-    if (hasActiveIntervention) {
-      throw new Error("You already have an active intervention");
-    }
-
-    return this.interventionRepository.findAvailableInterventions(
-      technician.location,
-    );
+public async getAvailableInterventions(
+  technicianId: string,
+  radiusKm: number = 50,
+) {
+  if (!isValidObjectId(technicianId)) {
+    throw new Error("Invalid technician ID");
   }
+
+  if (
+    !Number.isFinite(radiusKm) ||
+    radiusKm < 0.1 ||
+    radiusKm > 50
+  ) {
+    throw new Error("Radius must be between 0.1 and 50 km");
+  }
+
+  const technician = await this.userRepository.findById(technicianId);
+
+  if (!technician || technician.role !== "technicien") {
+    throw new Error("Technician not found");
+  }
+
+  if (!technician.isAvailable) {
+    throw new Error("You are not available for new interventions");
+  }
+
+  if (
+    !technician.location ||
+    !technician.location.coordinates ||
+    technician.location.coordinates.length !== 2
+  ) {
+    throw new Error("Technician location is required");
+  }
+
+  const hasActiveIntervention =
+    await this.interventionRepository.hasActiveIntervention(technicianId);
+
+  if (hasActiveIntervention) {
+    throw new Error("You already have an active intervention");
+  }
+
+  return this.interventionRepository.findAvailableInterventions(
+    technician.location,
+    radiusKm,
+  );
+}
+
 
   public async getMyMissions(technicianId: string) {
     if (!isValidObjectId(technicianId)) {

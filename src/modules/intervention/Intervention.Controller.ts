@@ -73,9 +73,14 @@ export class InterventionController {
         });
         return;
       }
+      const radiusKm =
+        req.query.radius === undefined ? 50 : Number(req.query.radius);
 
       const interventions =
-        await this.interventionService.getAvailableInterventions(technicianId);
+        await this.interventionService.getAvailableInterventions(
+          technicianId,
+          radiusKm,
+        );
 
       res.status(200).json({
         success: true,
@@ -218,107 +223,114 @@ export class InterventionController {
       this.handleError(error, res);
     }
   };
- 
-public updateStatus = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const technicianId = req.user?.userId;
-    const status = req.body.status;
 
-    if (!technicianId) {
-      res.status(401).json({
-        success: false,
-        message: "Unauthorized",
+  public updateStatus = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const technicianId = req.user?.userId;
+      const status = req.body.status;
+
+      if (!technicianId) {
+        res.status(401).json({
+          success: false,
+          message: "Unauthorized",
+        });
+        return;
+      }
+
+      const id = req.params.id;
+
+      if (typeof id !== "string") {
+        res.status(400).json({
+          success: false,
+          message: "Invalid intervention ID",
+        });
+        return;
+      }
+
+      if (!Object.values(InterventionStatus).includes(status)) {
+        res.status(400).json({
+          success: false,
+          message: "Invalid status",
+        });
+        return;
+      }
+
+      const intervention = await this.interventionService.updateStatus(
+        id,
+        technicianId,
+        status,
+      );
+
+      res.status(200).json({
+        success: true,
+        message: "Intervention status updated successfully",
+        data: intervention,
       });
-      return;
+    } catch (error) {
+      this.handleError(error, res);
     }
+  };
 
-    const id = req.params.id;
+  
+private handleError(error: unknown, res: Response): void {
+  const message =
+    error instanceof Error ? error.message : "Internal server error";
 
-    if (typeof id !== "string") {
-      res.status(400).json({
-        success: false,
-        message: "Invalid intervention ID",
-      });
-      return;
-    }
-
-    if (!Object.values(InterventionStatus).includes(status)) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid status",
-      });
-      return;
-    }
-
-    const intervention = await this.interventionService.updateStatus(
-      id,
-      technicianId,
-      status,
-    );
-
-    res.status(200).json({
-      success: true,
-      message: "Intervention status updated successfully",
-      data: intervention,
-    });
-  } catch (error) {
-    this.handleError(error, res);
-  }
-};
-
-
-  private handleError(error: unknown, res: Response): void {
-    const message =
-      error instanceof Error ? error.message : "Internal server error";
-
-    if (message.includes("not found")) {
-      res.status(404).json({
-        success: false,
-        message,
-      });
-      return;
-    }
-
-    if (message.includes("not allowed") || message.includes("Unauthorized")) {
-      res.status(403).json({
-        success: false,
-        message,
-      });
-      return;
-    }
-
-    if (
-      message.includes("not available") ||
-      message.includes("already have an active intervention") ||
-      message.includes("already have") ||
-      message.includes("no longer available")
-    ) {
-      res.status(409).json({
-        success: false,
-        message,
-      });
-      return;
-    }
-
-    if (
-      message.includes("Invalid") ||
-      message.includes("required") ||
-      message.includes("exceed") ||
-      message.includes("inactive") ||
-      message.includes("closed")
-    ) {
-      res.status(400).json({
-        success: false,
-        message,
-      });
-      return;
-    }
-
-    console.error(error);
-
-    res.status(500).json({
+  if (message.toLowerCase().includes("not found")) {
+    res.status(404).json({
       success: false,
-      message: "Internal server error",
+      message,
     });
+    return;
   }
+
+  if (
+    message.includes("not allowed") ||
+    message.includes("Unauthorized")
+  ) {
+    res.status(403).json({
+      success: false,
+      message,
+    });
+    return;
+  }
+
+  if (
+    message.includes("not available") ||
+    message.includes("already have") ||
+    message.includes("no longer available") ||
+    message.includes("Invalid status transition") ||
+    message.includes("status has changed")
+  ) {
+    res.status(409).json({
+      success: false,
+      message,
+    });
+    return;
+  }
+
+  if (
+    message.includes("Invalid") ||
+    message.includes("required") ||
+    message.includes("exceed") ||
+    message.includes("inactive") ||
+    message.includes("closed") ||
+    message.includes("Radius must")
+  ) {
+    res.status(400).json({
+      success: false,
+      message,
+    });
+    return;
+  }
+
+  console.error(error);
+
+  res.status(500).json({
+    success: false,
+    message: "Internal server error",
+  });
+}
+
+
 }

@@ -22,67 +22,75 @@ export class InterventionRepository extends BaseRepository<IIntervention> {
       .exec();
   }
 
-  public async findAvailableInterventions(location: GeoPoint) {
-    return this.model.aggregate([
-      {
-        $geoNear: {
-          near: {
-            type: "Point",
-            coordinates: location.coordinates,
-          },
-          distanceField: "distance",
-          spherical: true,
-          query: {
-            status: InterventionStatus.A_PRENDRE_EN_CHARGE,
-            technician: null,
-          },
+  
+public async findAvailableInterventions(
+  location: GeoPoint,
+  radiusKm: number = 50,
+) {
+  return this.model.aggregate([
+    {
+      $geoNear: {
+        near: {
+          type: "Point",
+          coordinates: location.coordinates,
+        },
+        key: "location",
+        distanceField: "distance",
+        distanceMultiplier: 0.001,
+        maxDistance: radiusKm * 1000,
+        spherical: true,
+        query: {
+          status: InterventionStatus.A_PRENDRE_EN_CHARGE,
+          technician: null,
         },
       },
-      {
-        $sort: { distance: 1 },
+    },
+    {
+      $limit: 5,
+    },
+    {
+      $lookup: {
+        from: "sites",
+        localField: "site",
+        foreignField: "_id",
+        as: "site",
       },
-      {
-        $lookup: {
-          from: "sites",
-          localField: "site",
-          foreignField: "_id",
-          as: "site",
+    },
+    {
+      $unwind: "$site",
+    },
+    {
+      $lookup: {
+        from: "secteurs",
+        localField: "secteur",
+        foreignField: "_id",
+        as: "secteur",
+      },
+    },
+    {
+      $unwind: "$secteur",
+    },
+    {
+      $project: {
+        title: 1,
+        description: 1,
+        status: 1,
+        location: 1,
+        distance: 1,
+        createdAt: 1,
+        site: {
+          name: "$site.name",
+          address: "$site.address",
+        },
+        secteur: {
+          code: "$secteur.code",
+          label: "$secteur.label",
         },
       },
-      {
-        $unwind: "$site",
-      },
-      {
-        $lookup: {
-          from: "secteurs",
-          localField: "secteur",
-          foreignField: "_id",
-          as: "secteur",
-        },
-      },
-      {
-        $unwind: "$secteur",
-      },
-      {
-        $project: {
-          title: 1,
-          description: 1,
-          status: 1,
-          location: 1,
-          distance: 1,
-          createdAt: 1,
-          site: {
-            name: "$site.name",
-            address: "$site.address",
-          },
-          secteur: {
-            code: "$secteur.code",
-            label: "$secteur.label",
-          },
-        },
-      },
-    ]);
-  }
+    },
+  ]);
+}
+
 
   public async findByIdAndClient(interventionId: string, clientId: string) {
     return this.model
