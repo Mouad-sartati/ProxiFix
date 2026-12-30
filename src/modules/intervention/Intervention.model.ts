@@ -1,4 +1,3 @@
-
 import { Schema, model, Types } from "mongoose";
 import { GeoPoint } from "../site/Site.model.js";
 

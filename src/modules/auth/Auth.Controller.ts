@@ -45,6 +45,24 @@ res.status(200).json({
       this.handleError(error, res);
     }
   };
+  public logout = async (req: Request, res: Response): Promise<void> => {
+    try {
+        res.clearCookie("accessToken", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",  
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Logged out successfully",
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Internal server error",
+        });
+    }}
   public me = async (req: Request, res: Response): Promise<void> => {
     try {
         if(!req.user){

@@ -60,13 +60,22 @@ export class SiteService {
   }
 
   public async getMySites(clientId: string) {
-    if (!isValidObjectId(clientId)) {
-      throw new Error("Invalid client ID");
-    }
-
-    return this.siteRepository.findByClient(clientId);
+  if (!isValidObjectId(clientId)) {
+    throw new Error("Invalid client ID");
   }
 
+  const sites = await this.siteRepository.findByClient(clientId);
+
+  return Promise.all(
+    sites.map(async (site) => ({
+      ...site.toObject(),
+      hasInterventions:
+        await this.interventionRepository.hasInterventionsForSite(
+          site._id.toString()
+        ),
+    }))
+  );
+}
   public async updateSite(
     siteId: string,
     clientId: string,

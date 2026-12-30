@@ -33,9 +33,13 @@ import { ClientRouter } from "./modules/user/Client.Routes.js";
 
 const authMiddleware = new AuthMiddleware();
 const authorizationMiddleware = new AuthorizationMiddleware(); 
+const interventionRepository = new InterventionRepository();
 
 const userRepository = new UserRepository();
-const userService = new UserService(userRepository)
+const userService = new UserService(
+  userRepository,
+  interventionRepository,
+);
 const userController  = new UserController(userService)
 const technicienRouter =new  TechnicienRouter(userController, authMiddleware, authorizationMiddleware);
 const clientRouter = new ClientRouter(userController, authMiddleware, authorizationMiddleware);
@@ -53,7 +57,6 @@ const secteurRouter = new SecteurRouter(
 );
 
 const siteRepository = new SiteRepository();
-const interventionRepository = new InterventionRepository();
 
 const siteService = new SiteService(
   siteRepository,

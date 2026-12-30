@@ -7,20 +7,31 @@ import {
 import { GeoPoint } from "../user/User.model.js";
 
 export class InterventionRepository extends BaseRepository<IIntervention> {
+  
   constructor() {
     super(InterventionModel);
   }
 
-  public async findByClient(clientId: string) {
-    return this.model.find({ client: clientId }).sort({ createdAt: -1 }).exec();
-  }
+ 
+public async findByClient(clientId: string) {
+  return this.model
+    .find({ client: clientId })
+    .populate("site", "name address")
+    .populate("secteur", "code label isActive")
+    .sort({ createdAt: -1 })
+    .exec();
+}
 
-  public async findByTechnician(technicianId: string) {
-    return this.model
-      .find({ technician: technicianId })
-      .sort({ createdAt: -1 })
-      .exec();
-  }
+
+public async findByTechnician(technicianId: string) {
+  return this.model
+    .find({ technician: technicianId })
+    .populate("site", "name address")
+    .populate("secteur", "code label")
+    .sort({ createdAt: -1 })
+    .exec();
+}
+
 
   
 public async findAvailableInterventions(
@@ -198,4 +209,14 @@ public async findAvailableInterventions(
       )
       .exec();
   }
+ public async findDetailsById(interventionId: string) {
+  return this.model
+    .findById(interventionId)
+    .populate("site", "name address")
+    .populate("secteur", "code label isActive")
+    .populate("technician", "name")
+    .populate("notes.author", "name")
+    .populate("history.actor", "name")
+    .exec();
+} 
 }

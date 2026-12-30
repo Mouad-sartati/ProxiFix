@@ -22,6 +22,11 @@ export class AuthRouter implements IRoute {
  
       this.authController.login.bind(this.authController),
     );
+      this.router.post(
+        "/logout",
+        this.authController.logout.bind(this.authController),
+    );
+
     this.router.get(
       "/me",
       this.authMiddleware.authenticate.bind(this.authMiddleware),

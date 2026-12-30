@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { UserController } from "./User.Controller.js";
 import { AuthMiddleware } from "../../middlewares/AuthMiddleware.js";
@@ -23,6 +24,11 @@ export class ClientRouter {
 
     this.router.use(
       this.authorizationMiddleware.authorize("client"),
+    );
+
+    this.router.get(
+      "/statistics",
+      this.userController.getClientStatistics,
     );
 
     this.router.get("/:id", this.userController.getUser);

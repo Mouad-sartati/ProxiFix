@@ -84,53 +84,48 @@ export class InterventionService {
     return this.interventionRepository.findByClient(clientId);
   }
 
-public async getAvailableInterventions(
-  technicianId: string,
-  radiusKm: number = 50,
-) {
-  if (!isValidObjectId(technicianId)) {
-    throw new Error("Invalid technician ID");
-  }
-
-  if (
-    !Number.isFinite(radiusKm) ||
-    radiusKm < 0.1 ||
-    radiusKm > 50
+  public async getAvailableInterventions(
+    technicianId: string,
+    radiusKm: number = 50,
   ) {
-    throw new Error("Radius must be between 0.1 and 50 km");
+    if (!isValidObjectId(technicianId)) {
+      throw new Error("Invalid technician ID");
+    }
+
+    if (!Number.isFinite(radiusKm) || radiusKm < 0.1 || radiusKm > 50) {
+      throw new Error("Radius must be between 0.1 and 50 km");
+    }
+
+    const technician = await this.userRepository.findById(technicianId);
+
+    if (!technician || technician.role !== "technicien") {
+      throw new Error("Technician not found");
+    }
+
+    if (!technician.isAvailable) {
+      throw new Error("You are not available for new interventions");
+    }
+
+    if (
+      !technician.location ||
+      !technician.location.coordinates ||
+      technician.location.coordinates.length !== 2
+    ) {
+      throw new Error("Technician location is required");
+    }
+
+    const hasActiveIntervention =
+      await this.interventionRepository.hasActiveIntervention(technicianId);
+
+    if (hasActiveIntervention) {
+      throw new Error("You already have an active intervention");
+    }
+
+    return this.interventionRepository.findAvailableInterventions(
+      technician.location,
+      radiusKm,
+    );
   }
-
-  const technician = await this.userRepository.findById(technicianId);
-
-  if (!technician || technician.role !== "technicien") {
-    throw new Error("Technician not found");
-  }
-
-  if (!technician.isAvailable) {
-    throw new Error("You are not available for new interventions");
-  }
-
-  if (
-    !technician.location ||
-    !technician.location.coordinates ||
-    technician.location.coordinates.length !== 2
-  ) {
-    throw new Error("Technician location is required");
-  }
-
-  const hasActiveIntervention =
-    await this.interventionRepository.hasActiveIntervention(technicianId);
-
-  if (hasActiveIntervention) {
-    throw new Error("You already have an active intervention");
-  }
-
-  return this.interventionRepository.findAvailableInterventions(
-    technician.location,
-    radiusKm,
-  );
-}
-
 
   public async getMyMissions(technicianId: string) {
     if (!isValidObjectId(technicianId)) {
@@ -153,9 +148,45 @@ public async getAvailableInterventions(
     if (!technician || technician.role !== "technicien") {
       throw new Error("Technician not found");
     }
+    const hasActiveIntervention =
+      await this.interventionRepository.hasActiveIntervention(technicianId);
+
+    if (hasActiveIntervention) {
+      throw new Error("You already have an active intervention");
+    }
 
     if (!technician.location || technician.location.coordinates.length !== 2) {
       throw new Error("Technician location is required");
+    }
+
+    const intervention =
+      await this.interventionRepository.findById(interventionId);
+
+    if (!intervention) {
+      throw new Error("Intervention not found");
+    }
+
+    if (
+      intervention.status !== InterventionStatus.A_PRENDRE_EN_CHARGE ||
+      intervention.technician
+    ) {
+      throw new Error("Intervention is no longer available");
+    }
+
+    if (
+      !intervention.location ||
+      intervention.location.coordinates.length !== 2
+    ) {
+      throw new Error("Intervention location is required");
+    }
+
+    const distance = this.calculateDistance(
+      technician.location.coordinates as [number, number],
+      intervention.location.coordinates as [number, number],
+    );
+
+    if (distance > 50) {
+      throw new Error("Intervention is outside your 50 km radius");
     }
 
     const reserved = await this.userRepository.reserveTechnician(technicianId);
@@ -167,16 +198,16 @@ public async getAvailableInterventions(
     }
 
     try {
-      const intervention = await this.interventionRepository.acceptIntervention(
+      const accepted = await this.interventionRepository.acceptIntervention(
         interventionId,
         technicianId,
       );
 
-      if (!intervention) {
+      if (!accepted) {
         throw new Error("Intervention is no longer available");
       }
 
-      return intervention;
+      return accepted;
     } catch (error) {
       await this.userRepository.setTechnicianAvailability(technicianId, true);
 
@@ -184,42 +215,75 @@ public async getAvailableInterventions(
     }
   }
 
-  public async getInterventionDetails(interventionId: string, userId: string) {
-    if (!isValidObjectId(interventionId) || !isValidObjectId(userId)) {
-      throw new Error("Invalid ID");
-    }
+  private calculateDistance(
+    coordinates1: [number, number],
+    coordinates2: [number, number],
+  ): number {
+    const [longitude1, latitude1] = coordinates1;
+    const [longitude2, latitude2] = coordinates2;
 
-    const [intervention, user] = await Promise.all([
-      this.interventionRepository.findById(interventionId),
-      this.userRepository.findById(userId),
-    ]);
+    const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
-    if (!intervention) {
-      throw new Error("Intervention not found");
-    }
+    const earthRadiusKm = 6371;
 
-    if (!user) {
-      throw new Error("User not found");
-    }
+    const lat1 = toRadians(latitude1);
+    const lat2 = toRadians(latitude2);
 
-    const isClient =
-      user.role === "client" && intervention.client.toString() === userId;
+    const deltaLat = toRadians(latitude2 - latitude1);
+    const deltaLng = toRadians(longitude2 - longitude1);
 
-    const isAssignedTechnician =
-      user.role === "technicien" &&
-      intervention.technician?.toString() === userId;
+    const a =
+      Math.sin(deltaLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
 
-    const isAvailableForTechnician =
-      user.role === "technicien" &&
-      intervention.status === InterventionStatus.A_PRENDRE_EN_CHARGE &&
-      !intervention.technician;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-    if (!isClient && !isAssignedTechnician && !isAvailableForTechnician) {
-      throw new Error("You are not allowed to access this intervention");
-    }
-
-    return intervention;
+    return earthRadiusKm * c;
   }
+
+ public async getInterventionDetails(
+  interventionId: string,
+  userId: string
+) {
+  if (!isValidObjectId(interventionId) || !isValidObjectId(userId)) {
+    throw new Error("Invalid ID");
+  }
+
+  const [intervention, user] = await Promise.all([
+    this.interventionRepository.findDetailsById(interventionId),
+    this.userRepository.findById(userId),
+  ]);
+
+  if (!intervention) {
+    throw new Error("Intervention not found");
+  }
+
+  if (!user) {
+    throw new Error("User not found");
+  }
+
+  const isClient =
+    user.role === "client" &&
+    intervention.client.toString() === userId;
+
+  const technicianId =
+    intervention.technician?._id?.toString() ??
+    intervention.technician?.toString();
+
+  const isAssignedTechnician =
+    user.role === "technicien" && technicianId === userId;
+
+  const isAvailableForTechnician =
+    user.role === "technicien" &&
+    intervention.status === InterventionStatus.A_PRENDRE_EN_CHARGE &&
+    !technicianId;
+
+  if (!isClient && !isAssignedTechnician && !isAvailableForTechnician) {
+    throw new Error("You are not allowed to access this intervention");
+  }
+
+  return intervention;
+}
 
   public async addNote(
     interventionId: string,
